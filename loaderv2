@@ -1,0 +1,101 @@
+-- pulse loader | single file | mobile/pc input-sticky branch
+local MOBILE_URL = "https://raw.githubusercontent.com/7627hgshbcjsjba/pulseware/refs/heads/main/main.lua"
+local PC_URL     = "https://raw.githubusercontent.com/7627hgshbcjsjba/pulseware/refs/heads/main/mainpc"
+
+local UserInputService = game:GetService("UserInputService")
+
+local loaded = false
+local decision = nil
+
+local function platformGuess()
+	local ok, platform = pcall(function()
+		return UserInputService:GetPlatform()
+	end)
+	if not ok or not platform then
+		return nil
+	end
+
+	local name = tostring(platform):lower()
+
+	if name:find("android") or name:find("ios") or name:find("iphone") or name:find("ipad") or name:find("windowsphone") then
+		return true
+	end
+
+	if name:find("windows") or name:find("mac") or name:find("linux") or name:find("xbox") or name:find("playstation") or name:find("uwp") then
+		return false
+	end
+
+	return nil
+end
+
+local function run(isMobile)
+	if loaded then
+		return
+	end
+	loaded = true
+
+	local url = isMobile and MOBILE_URL or PC_URL
+	local source = game:HttpGet(url)
+	local chunk, err = loadstring(source)
+	if not chunk then
+		error("loader chunk failed: " .. tostring(err))
+	end
+	chunk()
+end
+
+decision = platformGuess()
+
+if decision ~= nil then
+	run(decision)
+	return
+end
+
+local keyboardTypes = {
+	Enum.UserInputType.Keyboard,
+	Enum.UserInputType.MouseButton1,
+	Enum.UserInputType.MouseButton2,
+	Enum.UserInputType.MouseMovement,
+	Enum.UserInputType.MouseWheel,
+}
+
+local conn
+conn = UserInputService.InputBegan:Connect(function(input)
+	if decision ~= nil then
+		return
+	end
+
+	local kind = input.UserInputType
+
+	if kind == Enum.UserInputType.Touch then
+		decision = true
+	else
+		for _, match in ipairs(keyboardTypes) do
+			if kind == match then
+				decision = false
+				break
+			end
+		end
+	end
+
+	if decision == nil then
+		return
+	end
+
+	if conn then
+		conn:Disconnect()
+	end
+	run(decision)
+end)
+
+task.delay(5, function()
+	if loaded then
+		return
+	end
+
+	decision = UserInputService.TouchEnabled and true or false
+
+	if conn then
+		conn:Disconnect()
+	end
+	run(decision)
+end)
